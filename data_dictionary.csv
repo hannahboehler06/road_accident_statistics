@@ -21,3 +21,7 @@
 "flag_speed_limit","logical","Speed limit outside 20-70 mph",""
 "flag_zero_vehicles","logical","No vehicles involved",""
 "flag_extreme_casualty","logical","More than 10 casualties",""
+"mean_driver_age","numeric","Mean age of involved drivers in years",""
+"min_driver_age","numeric","Minimum age of involved drivers in years",""
+"mean_vehicle_age","numeric","Mean age of involved vehicles in years",""
+"has_motorcycle","integer","Motorcycle involved: 0 = No, 1 = Yes",""

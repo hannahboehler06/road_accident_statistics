@@ -394,6 +394,59 @@ print(table(
 print(colSums(is.na(accidents_clean)))
 print(dim(accidents_clean))
 
+# Additional vehicle features
+
+vehicles_clean <- vehicles %>%
+  mutate(
+    age_of_driver = replace(
+      age_of_driver, age_of_driver < 0, NA
+    ),
+    age_of_vehicle = replace(
+      age_of_vehicle, age_of_vehicle < 0, NA
+    )
+  )
+
+vehicles_features <- vehicles_clean %>%
+  group_by(collision_index) %>%
+  summarise(
+    mean_driver_age = if (
+      all(is.na(age_of_driver))
+    ) NA_real_ else mean(age_of_driver, na.rm = TRUE),
+    
+    min_driver_age = if (
+      all(is.na(age_of_driver))
+    ) NA_real_ else min(age_of_driver, na.rm = TRUE),
+    
+    mean_vehicle_age = if (
+      all(is.na(age_of_vehicle))
+    ) NA_real_ else mean(age_of_vehicle, na.rm = TRUE),
+    
+    has_motorcycle = case_when(
+      any(vehicle_type %in%
+            c(2, 3, 4, 5, 23, 97, 103, 104, 105, 106)) ~ 1L,
+      any(is.na(vehicle_type) |
+            vehicle_type %in% c(-1, 99)) ~ NA_integer_,
+      TRUE ~ 0L
+    ),
+    
+    .groups = "drop"
+  )
+
+# Merge additional vehicle features
+
+stopifnot(
+  anyDuplicated(vehicles_features$collision_index) == 0
+)
+
+accidents_clean <- accidents_clean %>%
+  left_join(
+    vehicles_features,
+    by = "collision_index"
+  )
+
+print(dim(accidents_clean))
+print(colSums(is.na(accidents_clean)))
+
 # 25. Stratified train-test split
 
 set.seed(42)
@@ -566,7 +619,11 @@ data_dictionary <- data.frame(
     "Hour of collision",
     "Speed limit outside 20-70 mph",
     "No vehicles involved",
-    "More than 10 casualties"
+    "More than 10 casualties",
+    "Mean age of involved drivers in years",
+    "Minimum age of involved drivers in years",
+    "Mean age of involved vehicles in years",
+    "Motorcycle involved: 0 = No, 1 = Yes"
   )
 )
 
@@ -588,5 +645,22 @@ write.csv(
   row.names = FALSE
 )
 
+# 36. Final data quality checks
+
+stopifnot(
+  nrow(train) + nrow(test) == 101525,
+  ncol(train) == 26,
+  ncol(test) == 26,
+  anyDuplicated(train$collision_index) == 0,
+  anyDuplicated(test$collision_index) == 0,
+  !any(train$collision_index %in% test$collision_index),
+  identical(names(train), names(test)),
+  !anyNA(train$severity_binary),
+  !anyNA(test$severity_binary),
+  !anyNA(train$severity_ordinal),
+  !anyNA(test$severity_ordinal)
+)
+
+print("All data quality checks passed.")
 
 
