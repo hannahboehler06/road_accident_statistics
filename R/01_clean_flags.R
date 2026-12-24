@@ -393,3 +393,200 @@ print(table(
 
 print(colSums(is.na(accidents_clean)))
 print(dim(accidents_clean))
+
+# 25. Stratified train-test split
+
+set.seed(42)
+
+train <- accidents_clean %>%
+  group_by(severity_ordinal) %>%
+  slice_sample(prop = 0.8) %>%
+  ungroup()
+
+test <- accidents_clean %>%
+  filter(!collision_index %in% train$collision_index)
+
+
+# 26. Validate train-test split
+
+print(dim(train))
+print(dim(test))
+
+# Check for overlapping observations
+print(sum(
+  train$collision_index %in% test$collision_index
+))
+
+# Compare severity distributions
+print(prop.table(table(train$severity_ordinal)))
+print(prop.table(table(test$severity_ordinal)))
+
+# Check total number of observations
+print(nrow(train) + nrow(test))
+
+# 27. Identify rare factor levels
+
+factor_vars <- c(
+  "weather_conditions",
+  "light_conditions",
+  "road_surface_conditions",
+  "road_type",
+  "urban_or_rural_area",
+  "day_of_week"
+)
+
+for (v in factor_vars) {
+  cat("\n", v, "\n")
+  print(round(
+    prop.table(table(train[[v]])) * 100, 3
+  ))
+}
+
+# 28. Identify levels below 0.5 percent
+
+rare_levels <- lapply(factor_vars, function(v) {
+  frequencies <- prop.table(table(train[[v]]))
+  names(frequencies[frequencies < 0.005])
+})
+
+names(rare_levels) <- factor_vars
+
+print(rare_levels)
+
+# 29. Combine rare factor levels
+
+for (v in factor_vars) {
+  
+  common_levels <- setdiff(
+    levels(train[[v]]),
+    rare_levels[[v]]
+  )
+  
+  train_values <- as.character(train[[v]])
+  test_values <- as.character(test[[v]])
+  
+  train_values[train_values %in%
+                 rare_levels[[v]]] <- "Other"
+  
+  test_values[test_values %in%
+                rare_levels[[v]]] <- "Other"
+  
+  new_levels <- unique(c(
+    common_levels,
+    if (length(rare_levels[[v]]) > 0) "Other"
+  ))
+  
+  train[[v]] <- factor(
+    train_values, levels = new_levels
+  )
+  
+  test[[v]] <- factor(
+    test_values, levels = new_levels
+  )
+}
+
+# 30. Validate factor levels after grouping
+
+for (v in factor_vars) {
+  cat("\n", v, "\n")
+  print(table(train[[v]], useNA = "always"))
+}
+
+print(dim(train))
+print(dim(test))
+
+print(colSums(is.na(train)))
+print(colSums(is.na(test)))
+
+# 31. Handle unused factor levels
+
+for (v in factor_vars) {
+  
+  train[[v]] <- droplevels(train[[v]])
+  
+  test[[v]] <- factor(
+    as.character(test[[v]]),
+    levels = levels(train[[v]])
+  )
+}
+
+print(colSums(is.na(train)))
+print(colSums(is.na(test)))
+
+# 32. Save processed datasets
+
+saveRDS(
+  train,
+  here("data", "processed", "train.rds")
+)
+
+saveRDS(
+  test,
+  here("data", "processed", "test.rds")
+)
+
+saveRDS(
+  rare_levels,
+  here("data", "processed", "rare_levels.rds")
+)
+
+
+# 33. Verify exported files
+
+print(list.files(here("data", "processed")))
+
+# 34. Create data dictionary
+
+data_dictionary <- data.frame(
+  variable = names(train),
+  
+  data_type = sapply(train, function(x) {
+    paste(class(x), collapse = ", ")
+  }),
+  
+  description = c(
+    "Unique collision identifier",
+    "Year of collision",
+    "Original collision severity code",
+    "Reported number of vehicles",
+    "Reported number of casualties",
+    "Date of collision",
+    "Time of collision",
+    "Day of the week",
+    "Type of road",
+    "Speed limit in mph",
+    "Lighting conditions",
+    "Weather conditions",
+    "Road surface conditions",
+    "Urban or rural area",
+    "Aggregated number of vehicles",
+    "Aggregated number of casualties",
+    "Binary severity: 0 = Slight, 1 = Serious or Fatal",
+    "Ordered severity: Slight, Serious, Fatal",
+    "Hour of collision",
+    "Speed limit outside 20-70 mph",
+    "No vehicles involved",
+    "More than 10 casualties"
+  )
+)
+
+data_dictionary$levels <- sapply(train, function(x) {
+  if (is.factor(x)) {
+    paste(levels(x), collapse = "; ")
+  } else {
+    ""
+  }
+})
+
+print(data_dictionary)
+
+# 35. Export data dictionary
+
+write.csv(
+  data_dictionary,
+  here("data_dictionary.csv"),
+  row.names = FALSE
+)
+
+
+

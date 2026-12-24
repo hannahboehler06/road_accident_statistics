@@ -48,3 +48,15 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# Raw data
+data/raw/
+data/*.csv
+
+# Generated data
+data/processed/
+
+# R session files
+.Rhistory
+.RData
+.Rproj.user/
