@@ -67,3 +67,21 @@ Missing values are retained for subsequent missingness analysis.
 The test dataset must not be used for model selection or preprocessing decisions.
 
 The original collision severity and alternative severity targets must not be used as predictors. Casualty-related variables require particular attention to potential data leakage.
+
+## Reproducibility
+
+The project uses `renv` to manage R package dependencies.
+
+To restore the required package versions, run:
+
+```r
+renv::restore()
+```
+
+To execute the current preprocessing pipeline, run:
+
+```r
+source("run_all.R")
+```
+
+Further analysis scripts will be integrated into the pipeline as they become available.

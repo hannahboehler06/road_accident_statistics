@@ -7,7 +7,7 @@
 "date","Date","Date of collision",""
 "time","character","Time of collision",""
 "day_of_week","factor","Day of the week","Sunday; Monday; Tuesday; Wednesday; Thursday; Friday; Saturday"
-"road_type","factor","Type of road","Roundabout; One way street; Dual carriageway; Single carriageway; Slip road; Other"
+"road_type","factor","Type of road","Roundabout; One way street; Dual carriageway; Single carriageway; Slip road"
 "speed_limit","integer","Speed limit in mph",""
 "light_conditions","factor","Lighting conditions","Daylight; Darkness - lights lit; Darkness - lights unlit; Darkness - no lighting; Darkness - lighting unknown"
 "weather_conditions","factor","Weather conditions","Fine; Rain; Fine with high winds; Rain with high winds; Other"
