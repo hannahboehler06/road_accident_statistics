@@ -244,3 +244,114 @@ ggplot(special_percentages_long,
     fill = "Variable"
   ) +
   theme_minimal(base_size = 12)
+
+
+
+
+# 95% Confidence Intervals for unknown junction details
+
+junction_ci <- accidents %>%
+  group_by(collision_severity) %>%
+  summarise(
+    n = n(),
+    unknown = sum(junction_detail %in% c(-1, 99)),
+    proportion = unknown / n,
+    se = sqrt(proportion * (1 - proportion) / n),
+    lower_ci = proportion - 1.96 * se,
+    upper_ci = proportion + 1.96 * se
+  )
+
+print(junction_ci)
+
+
+
+
+# 95% Wilson Confidence Intervals for all special codes
+
+special_ci <- accidents %>%
+  mutate(
+    special_weather = weather_conditions == 9,
+    special_light = light_conditions == -1,
+    special_surface = road_surface_conditions %in% c(-1, 9),
+    special_road_type = road_type == 9,
+    special_junction = junction_detail %in% c(-1, 99)
+  ) %>%
+  select(
+    collision_severity,
+    special_weather,
+    special_light,
+    special_surface,
+    special_road_type,
+    special_junction
+  ) %>%
+  tidyr::pivot_longer(
+    cols = -collision_severity,
+    names_to = "variable",
+    values_to = "special"
+  ) %>%
+  group_by(collision_severity, variable) %>%
+  summarise(
+    n = n(),
+    unknown = sum(special, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    proportion = unknown / n,
+    z = 1.96,
+    denominator = 1 + z^2 / n,
+    center = (proportion + z^2 / (2 * n)) / denominator,
+    margin = z * sqrt(
+      proportion * (1 - proportion) / n +
+        z^2 / (4 * n^2)
+    ) / denominator,
+    lower_ci = (center - margin) * 100,
+    upper_ci = (center + margin) * 100,
+    percentage = proportion * 100
+  ) %>%
+  select(
+    collision_severity,
+    variable,
+    n,
+    unknown,
+    percentage,
+    lower_ci,
+    upper_ci
+  )
+
+print(special_ci, n = 15)
+
+
+
+
+
+#horizontal confidence interval plot
+
+ggplot(special_ci,
+       aes(x = percentage,
+           y = variable,
+           color = collision_severity)) +
+  geom_point(
+    position = position_dodge(width = 0.6),
+    size = 2.5
+  ) +
+  geom_errorbar(
+    aes(xmin = lower_ci, xmax = upper_ci),
+    position = position_dodge(width = 0.6),
+    width = 0.25
+  ) +
+  labs(
+    title = "Unknown and Special Codes by Accident Severity",
+    subtitle = "95% Wilson Confidence Intervals",
+    x = "Percentage (%)",
+    y = "Variable",
+    color = "Accident severity"
+  ) +
+  theme_minimal(base_size = 12)
+
+# Save visualization
+ggsave(
+  "figures/special_codes_confidence_intervals.png",
+  width = 10,
+  height = 6,
+  dpi = 300
+)
