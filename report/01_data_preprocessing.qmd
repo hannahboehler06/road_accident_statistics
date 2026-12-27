@@ -1,0 +1,11 @@
+## Daten und Datenaufbereitung
+
+Als Datengrundlage dient der öffentlich zugängliche STATS19-Datensatz des britischen Department for Transport (DfT), der polizeilich erfasste Straßenverkehrsunfälle mit Personenschaden in Großbritannien enthält. Die Rohdaten umfassen den Zeitraum von 1979 bis 2025 und wurden am 23. Dezember 2026 heruntergeladen. Für die vorliegende Untersuchung werden ausschließlich Unfälle des Jahres 2025 berücksichtigt.
+
+Die Daten liegen in drei separaten Tabellen vor, die Informationen zu Unfällen, beteiligten Fahrzeugen und verunglückten Personen enthalten. Die Tabellen wurden anhand der eindeutigen Unfallidentifikationsnummer zusammengeführt. Fahrzeug- und Personendaten wurden zuvor auf Unfall­ebene aggregiert, sodass jede Beobachtung einem Unfallereignis entspricht.
+
+Im Zuge der Datenbereinigung wurden kodierte Fehlwerte in NA-Werte umgewandelt, kategoriale Variablen als Faktoren definiert und Datums- und Zeitangaben konvertiert. Ergänzend wurden das durchschnittliche und minimale Fahreralter, das durchschnittliche Fahrzeugalter sowie die Beteiligung von Motorrädern erfasst. Zur Kennzeichnung auffälliger Beobachtungen wurden Plausibilitätsindikatoren für ungewöhnliche Geschwindigkeitsbegrenzungen, fehlende Fahrzeugbeteiligung und Unfälle mit mehr als zehn Verunglückten erstellt. Entsprechende Beobachtungen wurden nicht automatisch ausgeschlossen.
+
+Der aufbereitete Datensatz umfasst 101.525 Unfallereignisse und 26 Variablen. Für die Modellierung wurden eine binäre und eine ordinale Zielvariable definiert. Anschließend erfolgte eine stratifizierte Aufteilung in 81.218 Trainings- und 20.307 Testbeobachtungen unter Verwendung eines festen Zufallssamens (42). Faktorstufen mit einer relativen Häufigkeit unter 0,5 % wurden anhand der Trainingsdaten zusammengefasst. Das Testset bleibt der abschließenden Modellevaluation vorbehalten.
+
+Zur Sicherstellung der Reproduzierbarkeit werden die Datenaufbereitung und die verwendeten Paketversionen im gemeinsamen GitHub-Repository dokumentiert. Die Ausführung erfolgt über ein zentrales R-Skript, während die Variablen im Data Dictionary beschrieben werden.
