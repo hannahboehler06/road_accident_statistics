@@ -7,7 +7,8 @@ The project uses the STATS19 road safety open dataset provided by the UK Departm
 
 Source: https://www.gov.uk/government/statistical-data-sets/road-safety-open-data
 
-Licence: UK Open Government Licence (OGL).
+Licence: UK Open Government Licence v3.0.
+Licence URL: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/.
 
 Geographical coverage: Great Britain.
 
@@ -18,6 +19,8 @@ Analysis period: 2025.
 Final 2025 data release: 30 July 2026.
 
 Source verified: 24 December 2026.
+
+Data downloaded: 23 December 2026.
 
 ## Raw Data
 
@@ -83,6 +86,15 @@ The test dataset must not be used for model selection or preprocessing decisions
 
 The original collision severity and alternative severity targets must not be used as predictors. Casualty-related variables require particular attention to potential data leakage.
 
+
+## System Requirements
+
+- R version 4.5.1 (development environment)
+- RStudio (recommended)
+- Approximately 4.3 GB of disk space for raw data,
+  plus additional space for processed data and packages.
+- Required R packages are documented in renv.lock.
+
 ## Reproducibility
 
 The project uses `renv` to manage R package dependencies.
@@ -110,3 +122,13 @@ The original collision severity, alternative response variable, casualty counts 
 Collision identifiers, constant variables, redundant variables and quality control flags should be excluded from modelling.
 
 Missing value treatment, feature selection and model tuning must be based exclusively on the training dataset.
+
+## Data Freeze
+
+The training and test datasets are fixed after the data freeze.
+
+All team members must use the same stratified
+80/20 train-test split with seed 42.
+
+The test dataset is reserved exclusively for
+final model evaluation.
