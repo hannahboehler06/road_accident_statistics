@@ -139,25 +139,178 @@ table(accidents$junction_detail)
 
 
 
-# Count special codes
-special_codes <- data.frame(
+# ==========================================
+# Count unknown and no-data codes separately
+# ==========================================
+
+code_quality <- data.frame(
   variable = c(
-    "weather_conditions",
-    "light_conditions",
-    "road_surface_conditions",
-    "road_type",
-    "junction_detail"
+    "Weather",
+    "Light conditions",
+    "Road surface",
+    "Road type",
+    "Junction detail"
   ),
-  special_count = c(
-    sum(accidents$weather_conditions == 9),
-    sum(accidents$light_conditions == -1),
-    sum(accidents$road_surface_conditions %in% c(-1, 9)),
-    sum(accidents$road_type == 9),
-    sum(accidents$junction_detail %in% c(-1, 99))
+  
+  unknown = c(
+    sum(accidents$weather_conditions == 9, na.rm = TRUE),
+    0,
+    sum(accidents$road_surface_conditions == 9, na.rm = TRUE),
+    sum(accidents$road_type == 9, na.rm = TRUE),
+    sum(accidents$junction_detail == 99, na.rm = TRUE)
+  ),
+  
+  no_data = c(
+    0,
+    sum(accidents$light_conditions == -1, na.rm = TRUE),
+    sum(accidents$road_surface_conditions == -1, na.rm = TRUE),
+    0,
+    sum(accidents$junction_detail == -1, na.rm = TRUE)
   )
 )
 
-print(special_codes)
+code_quality$unknown_percentage <-
+  code_quality$unknown / nrow(accidents) * 100
+
+code_quality$no_data_percentage <-
+  code_quality$no_data / nrow(accidents) * 100
+
+print(code_quality)
+
+
+
+
+
+# ==========================================
+# Unknown and No-Data Codes by Severity
+# ==========================================
+
+severity_quality <- accidents %>%
+  mutate(
+    unknown_weather = weather_conditions == 9,
+    unknown_surface = road_surface_conditions == 9,
+    unknown_road_type = road_type == 9,
+    unknown_junction = junction_detail == 99,
+    
+    no_data_light = light_conditions == -1,
+    no_data_surface = road_surface_conditions == -1,
+    no_data_junction = junction_detail == -1
+  ) %>%
+  group_by(collision_severity) %>%
+  summarise(
+    across(
+      starts_with("unknown_"),
+      ~ sum(.x, na.rm = TRUE)
+    ),
+    across(
+      starts_with("no_data_"),
+      ~ sum(.x, na.rm = TRUE)
+    ),
+    n = n(),
+    .groups = "drop"
+  )
+
+print(severity_quality)
+
+
+
+
+
+# ==========================================
+# Visualisation by Accident Severity
+# ==========================================
+
+severity_quality_long <- severity_quality %>%
+  tidyr::pivot_longer(
+    cols = -c(collision_severity, n),
+    names_to = "variable",
+    values_to = "count"
+  ) %>%
+  mutate(
+    percentage = count / n * 100,
+    type = ifelse(
+      grepl("^unknown_", variable),
+      "Unknown",
+      "No data"
+    ),
+    variable = gsub("^(unknown_|no_data_)", "", variable),
+    variable = gsub("_", " ", variable),
+    collision_severity = factor(
+      collision_severity,
+      levels = c(1, 2, 3),
+      labels = c("Fatal", "Serious", "Slight")
+    )
+  )
+
+severity_quality_plot <- ggplot(
+  severity_quality_long,
+  aes(x = percentage, y = variable, fill = type)
+) +
+  geom_col(position = "dodge") +
+  facet_wrap(~ collision_severity, ncol = 1) +
+  labs(
+    title = "Data Quality by Severity",
+    x = "Percentage within severity group (%)",
+    y = NULL,
+    fill = "Code type"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(severity_quality_plot)
+
+ggsave(
+  filename = "figures/data_quality_by_severity.png",
+  plot = severity_quality_plot,
+  width = 10,
+  height = 9,
+  dpi = 300
+)
+
+
+
+
+
+
+# Visualise unknown and no-data percentages
+
+code_quality_long <- code_quality %>%
+  tidyr::pivot_longer(
+    cols = c(unknown_percentage, no_data_percentage),
+    names_to = "type",
+    values_to = "percentage"
+  ) %>%
+  mutate(
+    type = dplyr::recode(
+      type,
+      unknown_percentage = "Unknown",
+      no_data_percentage = "No data"
+    )
+  )
+
+code_quality_plot <- ggplot(
+  code_quality_long,
+  aes(x = variable, y = percentage, fill = type)
+) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  labs(
+    title = "Data Quality: Unknown vs. No Data",
+    x = NULL,
+    y = "Percentage of collisions (%)",
+    fill = "Code type"
+  ) +
+  theme_minimal(base_size = 12)
+
+print(code_quality_plot)
+
+ggsave(
+  "figures/code_quality.png",
+  plot = code_quality_plot,
+  width = 11,
+  height = 6,
+  dpi = 300
+)
+
 
 
 
@@ -218,7 +371,7 @@ special_percentages_long <- special_percentages %>%
     values_to = "percentage"
   ) %>%
   mutate(
-    variable = recode(
+    variable = dplyr::recode(
       variable,
       special_weather = "Weather",
       special_light = "Light",
@@ -267,97 +420,85 @@ print(junction_ci)
 
 
 
-# 95% Wilson Confidence Intervals for all special codes
+# ==========================================
+# 95% Wilson Confidence Intervals
+# for Unknown and No-Data Codes
+# ==========================================
 
-special_ci <- accidents %>%
+severity_quality_ci <- severity_quality_long %>%
+  group_by(collision_severity, variable, type) %>%
   mutate(
-    special_weather = weather_conditions == 9,
-    special_light = light_conditions == -1,
-    special_surface = road_surface_conditions %in% c(-1, 9),
-    special_road_type = road_type == 9,
-    special_junction = junction_detail %in% c(-1, 99)
-  ) %>%
-  select(
-    collision_severity,
-    special_weather,
-    special_light,
-    special_surface,
-    special_road_type,
-    special_junction
-  ) %>%
-  tidyr::pivot_longer(
-    cols = -collision_severity,
-    names_to = "variable",
-    values_to = "special"
-  ) %>%
-  group_by(collision_severity, variable) %>%
-  summarise(
-    n = n(),
-    unknown = sum(special, na.rm = TRUE),
-    .groups = "drop"
-  ) %>%
-  mutate(
-    proportion = unknown / n,
+    proportion = count / n,
     z = 1.96,
     denominator = 1 + z^2 / n,
+    
     center = (proportion + z^2 / (2 * n)) / denominator,
+    
     margin = z * sqrt(
       proportion * (1 - proportion) / n +
         z^2 / (4 * n^2)
     ) / denominator,
+    
     lower_ci = (center - margin) * 100,
+    lower_ci = pmax(0, lower_ci),
     upper_ci = (center + margin) * 100,
+    
     percentage = proportion * 100
   ) %>%
-  select(
-    collision_severity,
-    variable,
-    n,
-    unknown,
-    percentage,
-    lower_ci,
-    upper_ci
+  ungroup()
+
+print(severity_quality_ci)
+
+
+
+
+# ==========================================
+# Plot: Wilson Confidence Intervals
+# ==========================================
+
+severity_ci_plot <- ggplot(
+  severity_quality_ci,
+  aes(
+    x = percentage,
+    y = variable,
+    color = type
   )
-
-print(special_ci, n = 15)
-
-
-
-
-
-#horizontal confidence interval plot
-
-ggplot(special_ci,
-       aes(x = percentage,
-           y = variable,
-           color = collision_severity)) +
+) +
   geom_point(
-    position = position_dodge(width = 0.6),
-    size = 2.5
+    position = position_dodge(width = 0.5),
+    size = 2
   ) +
   geom_errorbar(
     aes(xmin = lower_ci, xmax = upper_ci),
-    position = position_dodge(width = 0.6),
-    width = 0.25
+    position = position_dodge(width = 0.5),
+    width = 0.2
   ) +
+  facet_wrap(~ collision_severity, ncol = 1) +
   labs(
-    title = "Unknown and Special Codes by Accident Severity",
+    title = "Data Quality: Wilson Intervals",
     subtitle = "95% Wilson Confidence Intervals",
     x = "Percentage (%)",
-    y = "Variable",
-    color = "Accident severity"
+    y = NULL,
+    color = "Code type"
   ) +
   theme_minimal(base_size = 12)
 
-# Save visualization
+print(severity_ci_plot)
+
 ggsave(
-  "figures/special_codes_confidence_intervals.png",
-  width = 10,
-  height = 6,
+  filename = "figures/data_quality_confidence_intervals.png",
+  plot = severity_ci_plot,
+  width = 11,
+  height = 9,
   dpi = 300
 )
 
 
+
+
+
+# The previous special_ci plot was removed because `special_ci` is not created in this script.
+# The updated Wilson confidence-interval plot is created above using `severity_quality_ci`.
 
 
 # Cramer's V: Speed Limit and Accident Severity
@@ -515,3 +656,80 @@ gvif_model <- lm(
 gvif_results <- car::vif(gvif_model)
 
 print(gvif_results)
+
+
+
+
+
+# ==========================================
+# Visualisation of Cramer's V
+# ==========================================
+
+# Create Cramer's V plot
+
+cramers_plot <- ggplot(
+  cramers_results,
+  aes(x = reorder(variable, cramers_v),
+      y = cramers_v)
+) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  scale_x_discrete(labels = c(
+    speed_limit = "Speed limit",
+    light_conditions = "Light conditions",
+    road_type = "Road type",
+    weather_conditions = "Weather conditions",
+    road_surface_conditions = "Road surface"
+  )) +
+  labs(
+    title = "Accident Severity: Associations",
+    subtitle = "Measured using Cramer's V",
+    x = NULL,
+    y = "Cramer's V"
+  ) +
+  theme_minimal(base_size = 12)
+
+# Display plot
+print(cramers_plot)
+
+# Save plot
+ggsave(
+  filename = "figures/cramers_v.png",
+  plot = cramers_plot,
+  width = 9,
+  height = 5,
+  dpi = 300
+)
+
+
+
+
+
+
+# ==========================================
+# Holm correction for multiple testing
+# ==========================================
+
+cramers_results$p_holm <- p.adjust(
+  cramers_results$p_value,
+  method = "holm"
+)
+
+print(cramers_results)
+
+
+
+
+
+# ==========================================
+# Verify special codes
+# ==========================================
+
+cat("Light conditions:\n")
+print(sort(unique(accidents$light_conditions)))
+
+cat("Road surface conditions:\n")
+print(sort(unique(accidents$road_surface_conditions)))
+
+cat("Junction detail:\n")
+print(sort(unique(accidents$junction_detail)))
