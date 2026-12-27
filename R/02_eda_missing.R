@@ -8,6 +8,7 @@
 library(dplyr)
 library(ggplot2)
 library(data.table)
+library(car)
 
 # Load collision dataset
 accidents <- fread("data/collisions_2025.csv")
@@ -355,3 +356,162 @@ ggsave(
   height = 6,
   dpi = 300
 )
+
+
+
+
+# Cramer's V: Speed Limit and Accident Severity
+
+# Create contingency table
+speed_severity_table <- table(
+  accidents$speed_limit,
+  accidents$collision_severity
+)
+
+print(speed_severity_table)
+
+
+
+
+# Chi-square test
+chi_result <- chisq.test(
+  speed_severity_table,
+  correct = FALSE
+)
+
+print(chi_result)
+
+# Calculate Cramer's V
+n <- sum(speed_severity_table)
+
+cramers_v <- sqrt(
+  as.numeric(chi_result$statistic) /
+    (n * min(nrow(speed_severity_table) - 1,
+             ncol(speed_severity_table) - 1))
+)
+
+cat("Cramer's V:", cramers_v, "\n")
+
+
+
+
+# Check expected cell counts
+chi_result$expected
+
+# Check minimum expected frequency
+min(chi_result$expected)
+
+
+
+
+# Cramer's V for all categorical variables
+
+variables <- c(
+  "speed_limit",
+  "weather_conditions",
+  "light_conditions",
+  "road_surface_conditions",
+  "road_type"
+)
+
+cramers_results <- data.frame()
+
+for (var in variables) {
+  
+  tab <- table(
+    accidents[[var]],
+    accidents$collision_severity
+  )
+  
+  test <- chisq.test(tab, correct = FALSE)
+  
+  n <- sum(tab)
+  
+  v <- sqrt(
+    as.numeric(test$statistic) /
+      (n * min(nrow(tab) - 1, ncol(tab) - 1))
+  )
+  
+  cramers_results <- rbind(
+    cramers_results,
+    data.frame(
+      variable = var,
+      chi_square = as.numeric(test$statistic),
+      p_value = test$p.value,
+      cramers_v = v,
+      min_expected = min(test$expected)
+    )
+  )
+}
+
+print(cramers_results)
+
+
+
+
+
+# Check Chi-square assumptions for all variables
+
+for (var in variables) {
+  
+  tab <- table(
+    accidents[[var]],
+    accidents$collision_severity
+  )
+  
+  test <- chisq.test(tab, correct = FALSE)
+  
+  cat("\nVariable:", var, "\n")
+  cat("Cells with expected count below 5:",
+      sum(test$expected < 5), "of", length(test$expected), "\n")
+  cat("Percentage below 5:",
+      round(mean(test$expected < 5) * 100, 2), "%\n")
+  cat("Minimum expected count:",
+      round(min(test$expected), 2), "\n")
+}
+
+
+
+
+
+# Monte Carlo Chi-square tests
+
+set.seed(123)
+
+for (var in variables) {
+  
+  tab <- table(
+    accidents[[var]],
+    accidents$collision_severity
+  )
+  
+  test_mc <- chisq.test(
+    tab,
+    simulate.p.value = TRUE,
+    B = 10000
+  )
+  
+  cat("\nVariable:", var, "\n")
+  cat("Monte Carlo p-value:", test_mc$p.value, "\n")
+}
+
+
+
+
+
+# Exploratory GVIF analysis
+
+gvif_model <- lm(
+  as.numeric(collision_severity) ~
+    factor(speed_limit) +
+    factor(weather_conditions) +
+    factor(light_conditions) +
+    factor(road_surface_conditions) +
+    factor(road_type),
+  data = accidents
+)
+
+# Calculate GVIF
+gvif_results <- car::vif(gvif_model)
+
+print(gvif_results)
