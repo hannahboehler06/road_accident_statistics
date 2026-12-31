@@ -1,0 +1,43 @@
+## Class Imbalance, Regularisierung und Optimierung
+
+Die folgenden Vergleiche beruhen auf dem Logit-Modell, den fünf stratifizierten Folds der Modellierung und den 73.413 vollständigen Trainingsbeobachtungen. Der Anteil der Unfälle mit Getöteten oder Schwerverletzten (KSI) beträgt 27,3 %.
+
+Zum Umgang mit der ungleichen Klassenverteilung wurden Klassengewichte und Downsampling mit dem unkorrigierten Modell verglichen. Die Klassifikationsschwelle maximiert jeweils den F1-Score auf dem Trainingsteil. Alle Verfahren sind praktisch gleichwertig (@tbl-imbalance). Entscheidend ist die Schwelle: Bei 0,5 werden nur 5,0 % der KSI-Unfälle erkannt, bei rund 0,23 dagegen 72,6 %, allerdings mit einer Precision von etwa 32 %. Insgesamt trennt das Modell nur mäßig: Der F1-Score von 0,446 liegt kaum über dem Wert von 0,428, der sich ergibt, wenn alle Unfälle als KSI eingestuft werden. Ohne Prior-Korrektur überschätzt die Gewichtung das KSI-Risiko deutlich (@fig-calibration).
+
+| Methode | ROC-AUC | PR-AUC | Log-Loss | Brier | Recall | F1 |
+|:--|--:|--:|--:|--:|--:|--:|
+| Ohne Korrektur | 0,621 | 0,392 | 0,566 | 0,190 | 0,726 | 0,446 |
+| Gewichte | 0,621 | 0,392 | 0,566 | 0,190 | 0,729 | 0,446 |
+| Downsampling | 0,621 | 0,392 | 0,566 | 0,190 | 0,721 | 0,446 |
+
+: Mittlere CV-Metriken je Verfahren, Gewichte und Downsampling mit Prior-Korrektur. {#tbl-imbalance tbl-colwidths="[22,13,13,13,13,13,13]"}
+
+::: {layout-ncol=2}
+![Kalibrierung auf dem ersten Validierungs-Fold. Das unkorrigierte Modell ist weitgehend verdeckt.](../figures/04_calibration.png){#fig-calibration}
+
+![Deviance-Abstand je IRLS-Iteration. Der letzte Punkt steht für null.](../figures/04_irls_convergence.png){#fig-irls}
+:::
+
+Ridge, Elastic Net und Lasso verbessern die Vorhersage nicht. Ihre minimale CV-Deviance entspricht mit 1,1328 jener des Modells ohne Strafterm und liegt jeweils beim kleinsten berechneten $\lambda$ (@fig-glmnet). Bei der Zahl der Beobachtungen und nur 29 Koeffizienten ist dies plausibel.
+
+![Koeffizientenpfade (oben) und CV-Deviance (unten). Gestrichelt: $\lambda_{\min}$, gepunktet: $\lambda_{1\mathrm{se}}$.](../figures/04_glmnet_paths_cv.png){#fig-glmnet width=80%}
+
+Da 82 % der Einträge der Modellmatrix null sind, senkt eine dünn besetzte Speicherung den Speicherbedarf um mehr als die Hälfte und beschleunigt `glmnet` um etwa den Faktor 1,3 (@tbl-sparse). Die Matrix hat vollen Rang und eine moderate Konditionszahl von rund 606.
+
+| Matrix | Matrixgröße (MB) | Laufzeit (s) |
+|:--|--:|--:|
+| Dicht besetzt | 20,7 | 1,40 |
+| Dünn besetzt | 8,8 | 1,05 |
+
+: Lasso-Pfad mit `glmnet` auf allen 73.413 Beobachtungen (Median aus fünf Wiederholungen). {#tbl-sparse}
+
+Alle Optimierungsverfahren konvergieren zur selben Lösung (@tbl-optim). IRLS löst je Schritt ein gewichtetes Kleinste-Quadrate-Problem per QR-Zerlegung und benötigt nur vier Iterationen (@fig-irls), da es die exakte Krümmung der Log-Likelihood nutzt. BFGS nähert diese nur an und ist am langsamsten.
+
+| Verfahren | Iterationen | Laufzeit (s) | Max. Abweichung zu `glm` |
+|:--|--:|--:|--:|
+| `glm` (IRLS) | 4 | 0,63 | – |
+| Eigenes IRLS | 4 | 0,65 | $2{,}8 \cdot 10^{-9}$ |
+| `optim` (BFGS) | 186 | 2,78 | $2{,}7 \cdot 10^{-7}$ |
+| `glmnet` ($\lambda = 0$) | 68 | 0,26 | $6{,}4 \cdot 10^{-6}$ |
+
+: Vergleich der Optimierungsverfahren. Iterationen sind bei BFGS Funktionsauswertungen, bei `glmnet` Durchläufe über die Koeffizienten. {#tbl-optim}
