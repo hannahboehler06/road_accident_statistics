@@ -5,9 +5,10 @@
 # Input : data/processed/train.rds (training data only - test.rds is NOT used)
 # Output: outputs/p5_*.rds / outputs/p5_*.csv, figures/p5_*.png
 #
-# NOTE: The model formula in section 1 is a PLACEHOLDER until the
-#       baseline model of Role 3 is fixed. Only `p5_formula` has to be
-#       replaced; all diagnostics and comparisons are re-run automatically.
+# NOTE: The model formula in section 1 is identical to baseline_formula
+#       (model M3) in R/03_models_links.R. If Role 3 changes the model,
+#       only `p5_formula` has to be replaced; all diagnostics and
+#       comparisons are re-run automatically.
 
 # 0. Load required packages
 
@@ -25,7 +26,7 @@ P5_N_SUB    <- NULL     # NULL = full training set; e.g. 20000 = stratified
                         # so no subsample is needed at the moment)
 P5_TCC      <- 1.345    # Huber tuning constant for glmrob (Mqle)
 
-# 1. Model formula (placeholder until Role 3 fixes the baseline model)
+# 1. Model formula (= baseline_formula of Role 3, model M3)
 #
 # Leakage rule (README): collision_severity, number_of_casualties,
 # casualty_count, flag_extreme_casualty and the alternative target must
@@ -94,9 +95,13 @@ coef_table <- function(fit, model) {
 
 train <- readRDS(here("data", "processed", "train.rds"))
 
+# Variable coding and reference levels are identical to
+# prepare_model_data() in R/03_models_links.R (Role 3), so that the
+# coefficients can be compared directly with the Role 3 tables.
+
 train <- train %>%
   mutate(
-    speed_limit_f = factor(speed_limit),
+    speed_limit_f = factor(speed_limit, levels = c(20, 30, 40, 50, 60, 70)),
     time_band = cut(
       hour,
       breaks = c(-1, 5, 9, 15, 19, 23),
@@ -104,7 +109,12 @@ train <- train %>%
                  "Evening 16-19", "Late 20-23")
     ),
     time_band = relevel(time_band, ref = "Day 10-15"),
-    weekend = as.integer(day_of_week %in% c("Saturday", "Sunday"))
+    weekend = as.integer(day_of_week %in% c("Saturday", "Sunday")),
+    road_type = relevel(road_type, ref = "Single carriageway"),
+    light_conditions = relevel(light_conditions, ref = "Daylight"),
+    weather_conditions = relevel(weather_conditions, ref = "Fine"),
+    road_surface_conditions = relevel(road_surface_conditions, ref = "Dry"),
+    urban_or_rural_area = relevel(urban_or_rural_area, ref = "Urban")
   )
 
 print(dim(train))
